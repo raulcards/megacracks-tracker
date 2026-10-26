@@ -417,7 +417,46 @@ const BIS_CARDS = [
  ['Sevilla FC','336BIS','Manu Bueno'],
  ['Sevilla FC','341BIS','Robbie Ure'],
  ['Valencia CF','350BIS','De Haas'],
- ['Villarreal CF','363BIS','Gulácsi']
+ ['Villarreal CF','363BIS','Gulácsi'],
+ // --- Editia 3 (24.10.2026), 38 carti Bis noi ---
+ ['Athletic Club','46BIS','Gerenabarrena'],
+ ['Atlético de Madrid','61BIS','Romero'],
+ ['FC Barcelona','75BIS','Livakovic'],
+ ['FC Barcelona','76BIS','Xavi Espart'],
+ ['Real Betis','94BIS','Bellerín'],
+ ['RC Celta','111BIS','Bayindir'],
+ ['RC Celta','117BIS','Galán'],
+ ['RC Celta','121BIS','El-Abdellaoui'],
+ ['RC Deportivo','130BIS','Ximo Navarro'],
+ ['RC Deportivo','139BIS','Casadó'],
+ ['Elche CF','148BIS','Rubén Sánchez'],
+ ['Elche CF','151BIS','Revivo'],
+ ['Elche CF','157BIS','Lemar'],
+ ['RCD Espanyol','179BIS','Marcos Fernández'],
+ ['Getafe CF','191BIS','Gudelj'],
+ ['Getafe CF','198BIS','Iván Azón'],
+ ['Levante UD','204BIS','Ndukwe'],
+ ['Levante UD','211BIS','Paco Cortés'],
+ ['Levante UD','212BIS','Ratkov'],
+ ['Real Madrid CF','231BIS','Endrick'],
+ ['Málaga CF','239BIS','Recio'],
+ ['Málaga CF','245BIS','Cajuste'],
+ ['CA Osasuna','256BIS','Arguibide'],
+ ['CA Osasuna','260BIS','Diego Rico'],
+ ['Racing Club','279BIS','Aarón Martín'],
+ ['Racing Club','281BIS','André Almeida'],
+ ['Rayo Vallecano','291BIS','Audero'],
+ ['Rayo Vallecano','295BIS','Sadick'],
+ ['Rayo Vallecano','298BIS','Bouare'],
+ ['Real Sociedad','322BIS','Óskarsson'],
+ ['Sevilla FC','334BIS','Kochorashvili'],
+ ['Sevilla FC','339BIS','Félix Correia'],
+ ['Sevilla FC','340BIS','Alfon'],
+ ['Valencia CF','345BIS','Van Oevelen'],
+ ['Valencia CF','346BIS','Maffeo'],
+ ['Valencia CF','351BIS','Jesús Vázquez'],
+ ['Valencia CF','357BIS','Danjuma'],
+ ['Villarreal CF','364BIS','Freeman']
 ];
 const FICHAJE_CARDS = [
  [451,'Real Madrid CF','Cucurella'],
@@ -458,8 +497,39 @@ const FICHAJE_CARDS = [
  [486,'Atlético de Madrid','Kang-in Lee'],
  [487,'Valencia CF','Dieng'],
  [488,'Real Madrid CF','Bernardo Silva'],
- [489,'FC Barcelona','Adeyemi']
+ [489,'FC Barcelona','Adeyemi'],
+ // --- Editia 3 (24.10.2026), 25 Nuevo Fichaje noi (24 numere + 463BIS) ---
+ ['463BIS','D. Alavés','Miguel Rodríguez'],
+ [490,'RC Celta','Driouech'],
+ [491,'Rayo Vallecano','Pedrosa'],
+ [492,'CA Osasuna','Del Castillo'],
+ [493,'Real Betis','Parrott'],
+ [494,'Real Sociedad','Sarr'],
+ [495,'Racing Club','Prati'],
+ [496,'RC Deportivo','Giménez'],
+ [497,'Valencia CF','Arnau'],
+ [498,'Sevilla FC','Stassin'],
+ [499,'Real Sociedad','Héctor Fort'],
+ [500,'FC Barcelona','Rodri'],
+ [501,'Málaga CF','Pablo Martínez'],
+ [502,'Elche CF','Osorio'],
+ [503,'Levante UD','Thiago Fernández'],
+ [504,'RC Celta','Cáceres'],
+ [505,'Racing Club','Pablo García'],
+ [506,'Villarreal CF','Saliba'],
+ [507,'Valencia CF','Elliott'],
+ [508,'RCD Espanyol','Bryan Zaragoza'],
+ [509,'Sevilla FC','Fofana'],
+ [510,'RC Deportivo','Adama Traoré'],
+ [511,'Atlético de Madrid','Jonathan David'],
+ [512,'FC Barcelona','Gabriel Jesus'],
+ [513,'Real Betis','Dani Ceballos']
 ];
+// --- Editia 3: serii noi de Speciale (Elite/Enjoy/Zona VIP/Master Rookie) + Power lor ---
+const NUEVAS_ELITE = [[514,'RC Deportivo','Aubameyang'],[515,'FC Barcelona','Cubarsí'],[516,'Real Madrid CF','Cucurella']];
+const NUEVAS_ENJOY = [[517,'RCD Espanyol','Bryan Zaragoza'],[518,'FC Barcelona','Gordon'],[519,'Atlético de Madrid','Kang-in Lee']];
+const NUEVAS_VIP = [[520,'Atlético de Madrid','Álex Baena'],[521,'Real Madrid CF','Carlos Espí'],[522,'FC Barcelona','Dani Olmo']];
+const NUEVAS_MR = [[523,'Atlético de Madrid','Jorge Domínguez'],[524,'Real Sociedad','Marchal'],[525,'Real Madrid CF','Sergio Martínez']];
 const CATALOG = (function(){
   const C = { Baza:[], Speciale:[], Power:[], Rare:[] };
   const add = (cat,g,n,name) => C[cat].push({ n:String(n), name: name==='~' ? '' : name, g, na: name==='~', isStema: name==='Stemă' });
@@ -468,15 +538,25 @@ const CATALOG = (function(){
   FICHAJE_CARDS.forEach(([n,g,nm]) => add('Baza', g, n, nm)); // Nuevo Fichaje 451-489, editia 2
   add('Speciale', 'Índices', 'IND2.1', 'Índice ediția 2 (Fișe Bis)');
   add('Speciale', 'Índices', 'IND2.2', 'Índice ediția 2 (Transferuri noi)');
+  add('Speciale', 'Índices', 'IND3.1', 'Índice ediția 3 (Fișe Bis, Transferuri noi)');
+  add('Speciale', 'Índices', 'IND3.2', 'Índice ediția 3 (Transferuri noi, Serii Speciale)');
+  // --- Editia 3: Elite/Enjoy/Zona VIP/Master Rookie noi (514-525), plus Power pentru primele trei ---
+  NUEVAS_ELITE.forEach(([n,g,nm]) => add('Speciale', 'Nuevas Élite', n, nm));
+  NUEVAS_ENJOY.forEach(([n,g,nm]) => add('Speciale', 'Nuevas Enjoy', n, nm));
+  NUEVAS_VIP.forEach(([n,g,nm]) => add('Speciale', 'Nuevas Zona VIP', n, nm));
+  NUEVAS_MR.forEach(([n,g,nm]) => add('Speciale', 'Nuevas Master Rookie', n, nm));
+  NUEVAS_ELITE.forEach(([n,g,nm]) => add('Power', 'Nuevas Élite Power', n+'P', nm));
+  NUEVAS_ENJOY.forEach(([n,g,nm]) => add('Power', 'Nuevas Enjoy Power', n+'P', nm));
+  NUEVAS_VIP.forEach(([n,g,nm]) => add('Power', 'Nuevas Zona VIP Power', n+'P', nm));
   const ser = (cat,g,st,str,suf,only) => str.split('|').forEach((nm,i) => { const n=st+i; if(!only || only.includes(n)) add(cat,g,n+(suf||''),nm); });
   const codes = (cat,g,pre,str) => str.split('|').forEach((nm,i) => add(cat,g,pre+(i+1),nm));
   ser('Speciale','Élite',1,S_ELITE); ser('Speciale','Enjoy',379,S_ENJOY); ser('Speciale','Zona VIP',388,S_VIP); ser('Speciale','Master Rookie',406,S_MR); ser('Speciale','Stars On 25',424,S_STARS);
   ser('Power','Élite Power',1,S_ELITE,'P'); ser('Power','Enjoy Power',379,S_ENJOY,'P'); ser('Power','Zona VIP Power',388,S_VIP,'P');
   ser('Power','Master Rookie Power',406,S_MR,'P',[408,418,419,423]); ser('Power','Stars On 25 Power',424,S_STARS,'P');
   codes('Power','Special One Champions','SO-CH','Atlético (2 Ligi)|Barcelona (13 Ligi)|Real Madrid (8 Ligi)|Valencia (1 Ligă)');
-  codes('Rare','Special One Black','SOB','Pedri|Joan García|Nico Williams|Julián Álvarez|Vinícius|Oyarzabal|Raphinha|Moleiro|Valverde');
-  codes('Rare','Special One Gold','SOG','Koke|Lamine Yamal|Mbappé');
-  codes('Rare','Ediție Limitată','EDL','Lamine Yamal (Top Crack)|Mbappé (Top Golgheter)|Víctor Muñoz (Top Revelație)|Kang-in Lee (Top Fichaje)|Adeyemi (Top Fichaje)|Canales (Top Fichaje)');
+  codes('Rare','Special One Black','SOB','Pedri|Joan García|Nico Williams|Julián Álvarez|Vinícius|Oyarzabal|Raphinha|Moleiro|Valverde|Bellingham|Unai Simón');
+  codes('Rare','Special One Gold','SOG','Koke|Lamine Yamal|Mbappé|Rodri');
+  codes('Rare','Ediție Limitată','EDL','Lamine Yamal (Top Crack)|Mbappé (Top Golgheter)|Víctor Muñoz (Top Revelație)|Kang-in Lee (Top Fichaje)|Adeyemi (Top Fichaje)|Canales (Top Fichaje)|Rodri (Top Fichaje)|Aubameyang (Top Fichaje)|Cucurella (Top Fichaje)');
   codes('Rare','Just 25','J25-','Cristiano Ronaldo|Messi');
   codes('Rare','Autograf Original 200','AO200-','Sivera|Aitor Paredes|Pablo García|Febas|Javi Guerra|Roberto Fernández|David Soria|Kike Salas');
   codes('Rare','Autograf Original 100','AO100-','Carlos Soler|Batalla|Buchanan|Pubill|Unai Gómez|Blanco');
