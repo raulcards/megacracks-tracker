@@ -1864,6 +1864,9 @@ function renderChecklist(cat, cid){
   });
 }
 
+// Cele 20 de numere care n-au aparut deloc in plicurile editiei 1 — se gasesc doar in plicuri de editia 2-3,
+// care inca nu s-au distribuit la noi in tara. Nu are rost sa le ceri la schimb pana nu apar si aici.
+const ED1_GAP_NUMBERS = new Set(['21','147','148','157','159','171','192','193','194','205','209','210','240','243','272','318','327','338','356','367']);
 function renderNevoie(containerId){
   const panel = document.getElementById(containerId || 'panel-nevoie');
   const parts = CATEGORIES.map(cat => {
@@ -1879,18 +1882,20 @@ function renderNevoie(containerId){
     const lead = parseInt((String(n).match(/^\d+/) || ['NaN'])[0], 10);
     return isNaN(lead) || lead <= 450; // peste 450 (Nuevo Fichaje) nu se contorizeaza aici
   });
-  const copyPlain = sortNumsAsc(copyAll.filter(n => /^\d+$/.test(n)));      // numere normale (Baza + Speciale)
+  const copyPlainAll = copyAll.filter(n => /^\d+$/.test(n)); // numere normale (Baza + Speciale)
+  const copyEd1 = sortNumsAsc(copyPlainAll.filter(n => !ED1_GAP_NUMBERS.has(n)));   // disponibile de pe acum, din editia 1
+  const copyEd23 = sortNumsAsc(copyPlainAll.filter(n => ED1_GAP_NUMBERS.has(n)));   // doar din editia 2-3, inca nedistribuite la noi
   const copyPower = sortNumsAsc(copyAll.filter(n => /P$/i.test(n)));       // cele cu P la final (Power)
   const copyRare = sortNumsAsc(copyAll.filter(n => !/^\d+$/.test(n) && !/P$/i.test(n))); // restul (Rare: SOB, SOG, EDL...)
-  const copyNums = [...copyPlain, ...copyPower, ...copyRare];
-  const copyText = [copyPlain.join(', '), copyPower.join(', '), copyRare.join(', ')].join('\n');
-  panel.innerHTML = `<div class="card"><h2>Ce am nevoie</h2><div class="hint">Se actualizează singur din ce ai în colecție. Numerele încă needitate nu sunt incluse.</div>${CATEGORIES.map((cat,i) => `<h3 class="ck-h" style="margin-top:16px;">${CAT_LABEL[cat]}</h3>${parts[i]}`).join('')}</div>
-  <div class="card" style="margin-top:16px;">
+  const copyNums = [...copyEd1, ...copyEd23, ...copyPower, ...copyRare];
+  const copyText = [copyEd1.join(', '), copyEd23.join(', '), copyPower.join(', '), copyRare.join(', ')].join('\n');
+  panel.innerHTML = `<div class="card">
     <h2>Listă de copiat</h2>
-    <div class="hint">Total cartonașe lipsă: ${copyNums.length} (fără Bis/Índice, nu au sens la schimburi)</div>
-    <textarea id="nevoie-copy-text" readonly style="margin-top:8px; min-height:120px; font-family:'Barlow Semi Condensed',system-ui,sans-serif; font-size:14px; white-space:pre-wrap;">${escapeHtml(copyText)}</textarea>
+    <div class="hint">Total cartonașe lipsă: ${copyNums.length} (fără Bis/Índice, nu au sens la schimburi)<br>Rând 1: Ediția 1 (disponibile acum) · Rând 2: Ediții 2-3 (încă nedistribuite la noi) · Rând 3: Power · Rând 4: Rare</div>
+    <textarea id="nevoie-copy-text" readonly style="margin-top:8px; min-height:140px; font-family:'Barlow Semi Condensed',system-ui,sans-serif; font-size:14px; white-space:pre-wrap;">${escapeHtml(copyText)}</textarea>
     <button class="btn secondary small" id="nevoie-copy-btn" style="margin-top:8px;">Copiază lista</button>
-  </div>`;
+  </div>
+  <div class="card" style="margin-top:16px;"><h2>Ce am nevoie</h2><div class="hint">Se actualizează singur din ce ai în colecție. Numerele încă needitate nu sunt incluse.</div>${CATEGORIES.map((cat,i) => `<h3 class="ck-h" style="margin-top:16px;">${CAT_LABEL[cat]}</h3>${parts[i]}`).join('')}</div>`;
   const copyBtn = document.getElementById('nevoie-copy-btn');
   if(copyBtn){
     copyBtn.onclick = () => {
