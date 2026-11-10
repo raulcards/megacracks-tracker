@@ -347,7 +347,7 @@ let saleResolution = null; // pending manual category resolution for an ambiguou
 let neededFormOpen = false;
 let activeSubTab = 'Baza'; // which sub-tab is showing inside the grouped "Colecție" tab
 let editingBatchId = null; // batch currently being edited inline in the Pachete list
-let calcPrices = { Baza: 1, Speciale: 5, Power: 5, Rare: 50 };
+let calcPrices = { Baza: 1, Speciale: 5, StarsOn25: 10, Power: 5, Rare: 50 };
 let calcDiscountThreshold = 5; // strictly more than this many cards => discount kicks in
 let calcDiscountPercent = 20;
 let calcResolution = null; // pending manual category resolution for ambiguous numbers in the calculator
@@ -1200,6 +1200,14 @@ function computeQuote(itemsByCategory){
       });
       breakdown.push(buildEntry('Baza', plainNums, calcPrices.Baza));
       if(stemaNums.length) breakdown.push(buildEntry('Baza', stemaNums, calcPrices.Speciale, 'Speciale', 'Stemă'));
+    } else if(cat === 'Speciale'){
+      const starsNums = [], otherNums = [];
+      numbers.forEach(n => {
+        const item = CATALOG.Speciale.find(i => i.n === n);
+        (item && item.g === 'Stars On 25' ? starsNums : otherNums).push(n);
+      });
+      breakdown.push(buildEntry('Speciale', otherNums, calcPrices.Speciale));
+      if(starsNums.length) breakdown.push(buildEntry('Speciale', starsNums, calcPrices.StarsOn25, 'Speciale', 'Stars On 25'));
     } else {
       breakdown.push(buildEntry(cat, numbers, calcPrices[cat] || 0));
     }
@@ -2095,6 +2103,7 @@ function renderCalculator(){
       <div class="row">
         <div class="field"><label>Preț Bază (lei/buc)</label><input type="number" step="0.5" id="calc-price-Baza" value="${calcPrices.Baza}"></div>
         <div class="field"><label>Preț Speciale (lei/buc)</label><input type="number" step="0.5" id="calc-price-Speciale" value="${calcPrices.Speciale}"></div>
+        <div class="field"><label>Preț Stars On 25 (lei/buc)</label><input type="number" step="0.5" id="calc-price-StarsOn25" value="${calcPrices.StarsOn25}"></div>
         <div class="field"><label>Preț Power (lei/buc)</label><input type="number" step="0.5" id="calc-price-Power" value="${calcPrices.Power}"></div>
         <div class="field"><label>Preț Rare (lei/buc)</label><input type="number" step="0.5" id="calc-price-Rare" value="${calcPrices.Rare}"></div>
       </div>
@@ -2114,6 +2123,7 @@ function renderCalculator(){
     calcPrices = {
       Baza: Number(document.getElementById('calc-price-Baza').value) || 0,
       Speciale: Number(document.getElementById('calc-price-Speciale').value) || 0,
+      StarsOn25: Number(document.getElementById('calc-price-StarsOn25').value) || 0,
       Power: Number(document.getElementById('calc-price-Power').value) || 0,
       Rare: Number(document.getElementById('calc-price-Rare').value) || 0
     };
