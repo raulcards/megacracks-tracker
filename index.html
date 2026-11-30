@@ -2343,7 +2343,7 @@ async function pushToSupabase(){
   await sb.from('sales').delete().eq('user_id', currentUserId);
   await sb.from('vinted_listed').delete().eq('user_id', currentUserId);
   if(state.batches.length){
-    const { error } = await sb.from('batches').insert(state.batches.map(b => ({ id: b.id, name: b.name, date: b.date, price: b.price, user_id: currentUserId })));
+    const { error } = await sb.from('batches').insert(state.batches.map(b => ({ id: b.id, name: b.name, date: b.date, price: (typeof b.price === 'number' && !isNaN(b.price)) ? b.price : 0, user_id: currentUserId })));
     if(error) throw error;
   }
   if(state.entries.length){
@@ -2351,13 +2351,60 @@ async function pushToSupabase(){
     if(error) throw error;
   }
   if(state.sales.length){
-    const { error } = await sb.from('sales').insert(state.sales.map(s => ({ id: s.id, date: s.date, price: s.price, units: s.units, user_id: currentUserId })));
+    const { error } = await sb.from('sales').insert(state.sales.map(s => ({ id: s.id, date: s.date, price: (typeof s.price === 'number' && !isNaN(s.price)) ? s.price : 0, units: s.units, user_id: currentUserId })));
     if(error) throw error;
   }
   if(state.vintedListed.length){
     const { error } = await sb.from('vinted_listed').insert(state.vintedListed.map(v => ({ category: v.category, number: v.number, user_id: currentUserId })));
     if(error) throw error;
   }
+}
+
+// Recuperare: daca vanzarile au disparut din Supabase dar cartonasele vandute au ramas in 'entries'
+// (fiecare are saleId), reconstruim vanzarile. Pretul s-a pierdut => 0; il pui din Editeaza.
+function recoverOrphanSales(){
+  const known = new Set(state.sales.map(x => x.id));
+  const orphans = state.entries.filter(e => e.action === 'sold' && e.saleId && !known.has(e.saleId));
+  if(!orphans.length) return 0;
+  // pozitia fiecarui 'sold' in ordinea cronologica, per cat|numar => ce 'added' (FIFO) a consumat
+  const keyOf = e => e.category + '|' + e.number;
+  const soldAll = state.entries.filter(e => e.action === 'sold').sort((a,b) => a.ts - b.ts);
+  const soldIdx = {}, seen = {};
+  soldAll.forEach(e => { const k = keyOf(e); soldIdx[e.id] = seen[k] || 0; seen[k] = (seen[k] || 0) + 1; });
+  const addsCache = {};
+  const addsFor = (cat, n) => {
+    const k = cat + '|' + n;
+    if(!addsCache[k]){
+      addsCache[k] = state.entries.filter(e => e.category === cat && e.number === n && e.action === 'added').sort((a,b) => {
+        const ba = batchById(a.batchId), bb = batchById(b.batchId);
+        const da = (ba && ba.date) || '', db = (bb && bb.date) || '';
+        if(da !== db) return da.localeCompare(db);
+        return a.ts - b.ts;
+      });
+    }
+    return addsCache[k];
+  };
+  const groups = {};
+  orphans.forEach(e => { (groups[e.saleId] = groups[e.saleId] || []).push(e); });
+  const pad = x => String(x).padStart(2, '0');
+  let count = 0;
+  Object.keys(groups).forEach(saleId => {
+    const ents = groups[saleId].sort((a,b) => a.ts - b.ts);
+    const firstIdxInSale = {};
+    ents.forEach(e => { const k = keyOf(e); if(firstIdxInSale[k] === undefined) firstIdxInSale[k] = soldIdx[e.id]; });
+    const units = ents.map(e => {
+      const adds = addsFor(e.category, e.number);
+      const src = adds[soldIdx[e.id]];
+      const remainingBefore = adds.length - firstIdxInSale[keyOf(e)];
+      return { category: e.category, number: e.number, batchId: src ? src.batchId : null, wasDuplicate: remainingBefore > 1, hadTriple: remainingBefore >= 3 };
+    });
+    const d = new Date(ents[0].ts);
+    const date = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    state.sales.push({ id: saleId, num: 0, ts: ents[0].ts, date, price: 0, units });
+    count++;
+  });
+  state.sales.sort((a,b) => a.ts - b.ts).forEach((x, i) => { x.num = i + 1; });
+  return count;
 }
 
 async function bootAfterLogin(){
@@ -2367,8 +2414,10 @@ async function bootAfterLogin(){
   const app = document.getElementById('app');
   app.innerHTML = `<div class="loading">Se încarcă albumul din Supabase…</div>`;
   let pullError = null;
+  let recoveredSales = 0;
   try{
     await pullFromSupabase();
+    recoveredSales = recoverOrphanSales();
     // doar o copie locala de rezerva — NU trimitem inapoi la Supabase, tocmai am luat de-acolo, nu are rost
     try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e0){}
   }catch(e){
@@ -2377,6 +2426,15 @@ async function bootAfterLogin(){
     try{ const raw = localStorage.getItem(STORAGE_KEY); if(raw) state = Object.assign(state, JSON.parse(raw)); }catch(e2){}
   }
   render();
+  if(recoveredSales > 0){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e3){}
+    saveData(); // retrimite vanzarile recuperate in Supabase
+    const box = document.createElement('div');
+    box.className = 'toast';
+    box.style.margin = '10px 16px';
+    box.textContent = '♻️ Am recuperat ' + recoveredSales + ' vânzări din cartonașele vândute rămase. Prețurile s-au pierdut și sunt puse pe 0 lei — apasă „Editează" pe fiecare vânzare (tab Profit) ca să pui prețul corect.';
+    document.body.insertBefore(box, document.body.firstChild);
+  }
   if(pullError){
     const area = document.getElementById('toast-area') || document.querySelector('.app');
     if(area){
