@@ -1387,7 +1387,7 @@ function renderPachete(){
       ` : (saleResolution ? renderSaleResolutionCard() : `
       <div class="row">
         <div class="field"><label>Dată vânzare</label><input type="date" id="sale-date" value="${todayStr()}"></div>
-        <div class="field"><label>Preț total încasat (lei)</label><input type="number" step="0.01" id="sale-price" placeholder="ex: 15"></div>
+        <div class="field"><label>Preț total încasat (lei)</label><input type="number" step="0.01" id="sale-price" placeholder="ex: 15 (gol = 0)"></div>
       </div>
       <div class="field">
         <label>Numere vândute (ex: 16, 20 sau 166 sau 16-20)</label>
@@ -1490,7 +1490,8 @@ function renderPachete(){
         return;
       }
       const date = document.getElementById('sale-date').value || todayStr();
-      const price = document.getElementById('sale-price').value;
+      const priceRaw = document.getElementById('sale-price').value;
+      const price = priceRaw.trim() === '' ? 0 : priceRaw; // preț gol => 0 lei
       const { autoItems, ambiguous } = resolveSaleCategories(numbersStr);
       if(ambiguous.length === 0){
         finalizeSale(date, price, autoItems);
