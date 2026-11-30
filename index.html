@@ -345,6 +345,7 @@ let formMode = 'added'; // 'added' = cumparare, 'sold' = vanzare
 let newBatchMode = false;
 let saleResolution = null; // pending manual category resolution for an ambiguous sale
 let neededFormOpen = false;
+let activeProfitSubTab = 'plic'; // subtab activ in tabul Profit: plic | vanzari | achizitii
 let activeSubTab = 'Baza'; // which sub-tab is showing inside the grouped "Colecție" tab
 let editingBatchId = null; // batch currently being edited inline in the Pachete list
 let calcPrices = { Baza: 1, Speciale: 5, StarsOn25: 10, Power: 5, Rare: 50 };
@@ -1729,12 +1730,14 @@ function collectionValue(){
 }
 
 function positionSubtabsSticky(){
-  const wrap = document.getElementById('colectie-subtabs-wrap');
   const board = document.querySelector('.scoreboard');
-  if(!wrap || !board) return;
-  wrap.style.top = (10 + board.offsetHeight) + 'px';
+  if(!board) return;
+  ['colectie-subtabs-wrap', 'profit-subtabs-wrap'].forEach(id => {
+    const wrap = document.getElementById(id);
+    if(wrap) wrap.style.top = (10 + board.offsetHeight) + 'px';
+  });
 }
-window.addEventListener('resize', () => { if(typeof activeTab !== 'undefined' && activeTab === 'colectie') positionSubtabsSticky(); });
+window.addEventListener('resize', () => { if(typeof activeTab !== 'undefined' && (activeTab === 'colectie' || activeTab === 'profit')) positionSubtabsSticky(); });
 
 function renderColectie(){
   const panel = document.getElementById('panel-colectie');
@@ -2032,7 +2035,7 @@ function renderProfit(){
   const saleDisplayNum = {};
   chronologicalSales.forEach((s, i) => { saleDisplayNum[s.id] = i + 1; });
 
-  panel.innerHTML = `
+  const heroHtml = `
     <div class="card">
       <h2>Cheltuieli vs. Încasări</h2>
       <div class="profit-hero">
@@ -2051,7 +2054,8 @@ function renderProfit(){
       </div>
       <div class="hint">Calculat din prețul fiecărui pachet cumpărat și suma încasată la fiecare vânzare înregistrată.</div>
     </div>
-
+  `;
+  const plicHtml = `
     <div class="card">
       <h2>Profit pe fiecare plic</h2>
       ${sortedBatches.length === 0 ? '<div class="empty-state">Niciun pachet cumpărat încă.</div>' :
@@ -2080,7 +2084,8 @@ function renderProfit(){
         }).join('')}
       <div class="hint">Când o vânzare amestecă numere din plicuri diferite, împart suma încasată în mod egal, pe numărul de cartonașe vândute în acea tranzacție. Valoarea estimată e calculată la prețurile fixe din Colecție (1/5/5/50 lei pe Bază/Speciale/Power/Rare).</div>
     </div>
-
+  `;
+  const salesHtml = `
     <div class="card">
       <h2>Vânzări (${sortedSales.length})</h2>
       ${sortedSales.length === 0 ? '<div class="empty-state">Nicio vânzare înregistrată încă.</div>' :
@@ -2105,7 +2110,8 @@ function renderProfit(){
         `;
         }).join('')}
     </div>
-
+  `;
+  const buysHtml = `
     <div class="card">
       <h2>Achiziții (${sortedBatches.length})</h2>
       ${sortedBatches.length === 0 ? '<div class="empty-state">Niciun pachet cumpărat încă.</div>' :
@@ -2120,8 +2126,25 @@ function renderProfit(){
           </div>
         `).join('')}
     </div>
-
   `;
+  const profitSubs = [
+    { key: 'plic', label: 'Profit pe plic', html: plicHtml },
+    { key: 'vanzari', label: `Vânzări (${sortedSales.length})`, html: salesHtml },
+    { key: 'achizitii', label: `Achiziții (${sortedBatches.length})`, html: buysHtml }
+  ];
+  if(!profitSubs.some(x => x.key === activeProfitSubTab)) activeProfitSubTab = 'plic';
+  panel.innerHTML = heroHtml + `
+    <div class="subtabs-sticky" id="profit-subtabs-wrap">
+      <div class="tabs" style="border-bottom:1px solid var(--line); margin-bottom:0;">
+        ${profitSubs.map(x => `<button class="tab-btn ${activeProfitSubTab===x.key?'active':''}" data-psubtab="${x.key}">${x.label}</button>`).join('')}
+      </div>
+    </div>
+    ${profitSubs.find(x => x.key === activeProfitSubTab).html}
+  `;
+  document.querySelectorAll('[data-psubtab]').forEach(btn => {
+    btn.onclick = () => { activeProfitSubTab = btn.dataset.psubtab; renderProfit(); };
+  });
+  positionSubtabsSticky();
   document.querySelectorAll('.delete-sale').forEach(btn => {
     btn.onclick = () => deleteSale(btn.dataset.id);
   });
