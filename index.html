@@ -345,6 +345,7 @@ let formMode = 'added'; // 'added' = cumparare, 'sold' = vanzare
 let newBatchMode = false;
 let saleResolution = null; // pending manual category resolution for an ambiguous sale
 let neededFormOpen = false;
+let plicSort = 'recent'; // sortare in Profit pe plic: recent | profit-desc | profit-asc
 let activeProfitSubTab = 'plic'; // subtab activ in tabul Profit: plic | vanzari | achizitii
 let activeSubTab = 'Baza'; // which sub-tab is showing inside the grouped "Colecție" tab
 let editingBatchId = null; // batch currently being edited inline in the Pachete list
@@ -1983,6 +1984,11 @@ function renderNeededItem(item){
 
 // Revenue attributed to one batch: for every sale, split its price evenly across all units sold in that
 // transaction, then sum the shares belonging to units that came from this batch.
+function batchSoldCount(batchId){
+  let n = 0;
+  state.sales.forEach(s => { (s.units || []).forEach(u => { if(u.batchId === batchId) n++; }); });
+  return n;
+}
 function batchRevenue(batchId){
   let total = 0;
   state.sales.forEach(s => {
@@ -2035,6 +2041,10 @@ function renderProfit(){
   const saleDisplayNum = {};
   chronologicalSales.forEach((s, i) => { saleDisplayNum[s.id] = i + 1; });
 
+  const profitOf = b => batchRevenue(b.id) - (typeof b.price === 'number' ? b.price : 0);
+  const plicBatches = [...sortedBatches];
+  if(plicSort === 'profit-desc') plicBatches.sort((x, y) => profitOf(y) - profitOf(x));
+  else if(plicSort === 'profit-asc') plicBatches.sort((x, y) => profitOf(x) - profitOf(y));
   const heroHtml = `
     <div class="card">
       <h2>Cheltuieli vs. Încasări</h2>
@@ -2058,11 +2068,22 @@ function renderProfit(){
   const plicHtml = `
     <div class="card">
       <h2>Profit pe fiecare plic</h2>
+      ${sortedBatches.length === 0 ? '' : `
+        <div class="field" style="max-width:260px; margin-bottom:10px;">
+          <label>Sortare</label>
+          <select id="plic-sort">
+            <option value="recent" ${plicSort==='recent'?'selected':''}>Cele mai noi primele</option>
+            <option value="profit-desc" ${plicSort==='profit-desc'?'selected':''}>Profit: cel mai mare primul</option>
+            <option value="profit-asc" ${plicSort==='profit-asc'?'selected':''}>Profit: cel mai mic primul</option>
+          </select>
+        </div>`}
       ${sortedBatches.length === 0 ? '<div class="empty-state">Niciun pachet cumpărat încă.</div>' :
-        sortedBatches.map(b => {
+        plicBatches.map(b => {
           const revenue = batchRevenue(b.id);
           const cost = typeof b.price === 'number' ? b.price : 0;
           const profit = revenue - cost;
+          const soldN = batchSoldCount(b.id);
+          const avgTxt = soldN ? ` · ${soldN} vândute · medie ${fmtLei(Math.round(revenue / soldN * 100) / 100)}/buc` : ' · nicio vândută încă';
           const remaining = batchRemainingValue(b.id);
           const remainingParts = CATEGORIES.filter(cat => remaining.byCategory[cat] && remaining.byCategory[cat].length)
             .map(cat => `${CAT_LABEL[cat]}: ${remaining.byCategory[cat].join(', ')}`);
@@ -2072,7 +2093,7 @@ function renderProfit(){
                 <div class="ledger-left">
                   <span class="batch-num">${bNum[b.id]}</span>
                   <span>${escapeHtml(b.name)}</span>
-                  <span class="batch-meta">cost ${fmtLei(b.price)} · încasat ${fmtLei(revenue)}</span>
+                  <span class="batch-meta">cost ${fmtLei(b.price)} · încasat ${fmtLei(revenue)}${avgTxt}</span>
                 </div>
                 <div style="color:${profit >= 0 ? 'var(--green-profit)' : '#f0998a'}; font-family:'Barlow Semi Condensed',system-ui,sans-serif; font-size:16px;">${profit >= 0 ? '+' : ''}${fmtLei(profit)}</div>
               </div>
@@ -2145,6 +2166,8 @@ function renderProfit(){
     btn.onclick = () => { activeProfitSubTab = btn.dataset.psubtab; renderProfit(); };
   });
   positionSubtabsSticky();
+  const plicSortSel = document.getElementById('plic-sort');
+  if(plicSortSel) plicSortSel.onchange = () => { plicSort = plicSortSel.value; renderProfit(); };
   document.querySelectorAll('.delete-sale').forEach(btn => {
     btn.onclick = () => deleteSale(btn.dataset.id);
   });
