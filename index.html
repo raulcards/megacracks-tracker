@@ -1044,6 +1044,39 @@ function handleImportFile(file){
   reader.readAsText(file);
 }
 
+// Ia DOAR prețurile (și data/unitățile exacte) din vânzările unui backup și le pune pe vânzările cu același id
+// din albumul curent. Nu șterge și nu înlocuiește nimic altceva (achizițiile și vânzările noi rămân).
+// Nu suprascrie un preț deja pus (diferit de 0/gol).
+function restorePricesFromBackup(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    let parsed;
+    try{ parsed = JSON.parse(ev.target.result); }catch(err){ alert('Fișierul nu a putut fi citit ca JSON valid.'); return; }
+    if(!parsed || !Array.isArray(parsed.sales)){ alert('Fișierul nu pare un backup valid (nu are vânzări).'); return; }
+    let restored = 0, restoredSum = 0, kept = 0;
+    state.sales.forEach((sx, i) => {
+      const b = parsed.sales.find(x => x.id === sx.id);
+      if(!b || typeof b.price !== 'number' || isNaN(b.price)) return;
+      if(typeof sx.price === 'number' && sx.price !== 0){ kept++; return; } // preț deja pus, nu-l ating
+      const patch = { price: b.price, date: b.date || sx.date };
+      if(Array.isArray(b.units) && b.units.length === (sx.units || []).length) patch.units = b.units;
+      state.sales[i] = Object.assign({}, sx, patch);
+      restored++; restoredSum += b.price;
+    });
+    const notInBackup = state.sales.filter(x => !parsed.sales.some(b => b.id === x.id)).length; // făcute după backup
+    const zeroInBackup = state.sales.filter(x => parsed.sales.some(b => b.id === x.id && b.price === 0)).length;
+    saveData();
+    render();
+    alert('Am restaurat prețul la ' + restored + ' vânzări (' + (Math.round(restoredSum * 100) / 100) + ' lei în total).' +
+      (kept ? '\n' + kept + ' aveau deja preț și le-am lăsat neschimbate.' : '') +
+      '\n' + notInBackup + ' vânzări nu erau în backup (făcute după el) și au 0 lei — le pui manual cu „Editează".' +
+      (zeroInBackup ? '\n' + zeroInBackup + ' vânzări aveau deja preț 0 chiar în backup.' : ''));
+  };
+  reader.onerror = () => alert('Nu am putut citi fișierul selectat.');
+  reader.readAsText(file);
+}
+
 // ---------- Rendering ----------
 function render(){
   const app = document.getElementById('app');
@@ -1086,6 +1119,8 @@ function render(){
     <div class="footer-actions" style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
       <button class="btn secondary small" id="import-btn">⬆️ Importă backup</button>
       <input type="file" id="import-file-input" accept="application/json,.json" style="display:none;">
+      <button class="btn secondary small" id="restore-prices-btn">💰 Restaurează prețuri din backup</button>
+      <input type="file" id="restore-prices-input" accept="application/json,.json" style="display:none;">
       <button class="btn danger small" id="reset-btn">Resetează tot albumul</button>
     </div>
   `;
@@ -1094,6 +1129,12 @@ function render(){
   document.getElementById('export-btn-top').onclick = exportData;
   document.getElementById('logout-btn').onclick = async () => { await sb.auth.signOut(); currentUserId = null; renderLogin('login'); };
   document.getElementById('import-btn').onclick = () => document.getElementById('import-file-input').click();
+  document.getElementById('restore-prices-btn').onclick = () => document.getElementById('restore-prices-input').click();
+  document.getElementById('restore-prices-input').onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    restorePricesFromBackup(file);
+    e.target.value = '';
+  };
   document.getElementById('import-file-input').onchange = (e) => {
     const file = e.target.files && e.target.files[0];
     handleImportFile(file);
@@ -2338,25 +2379,41 @@ async function pullFromSupabase(){
 // Trimite starea curenta in Supabase — inlocuieste tot ce are userul acolo cu ce are acum local.
 async function pushToSupabase(){
   if(!currentUserId) return;
-  await sb.from('entries').delete().eq('user_id', currentUserId);
-  await sb.from('batches').delete().eq('user_id', currentUserId);
-  await sb.from('sales').delete().eq('user_id', currentUserId);
-  await sb.from('vinted_listed').delete().eq('user_id', currentUserId);
-  if(state.batches.length){
-    const { error } = await sb.from('batches').insert(state.batches.map(b => ({ id: b.id, name: b.name, date: b.date, price: (typeof b.price === 'number' && !isNaN(b.price)) ? b.price : 0, user_id: currentUserId })));
-    if(error) throw error;
+  const tables = ['entries','batches','sales','vinted_listed'];
+  // 1) fotografie a ce e acum in cloud, ca sa putem pune totul inapoi daca ceva esueaza
+  const snapshot = {};
+  for(const t of tables){
+    const { data, error } = await sb.from(t).select('*').range(0, 49999);
+    if(error) throw error; // daca nu putem citi, nu stergem nimic
+    snapshot[t] = data || [];
   }
-  if(state.entries.length){
-    const { error } = await sb.from('entries').insert(state.entries.map(e => ({ id: e.id, batch_id: e.batchId, category: e.category, number: e.number, action: e.action, sale_id: e.saleId || null, ts: e.ts, user_id: currentUserId })));
-    if(error) throw error;
-  }
-  if(state.sales.length){
-    const { error } = await sb.from('sales').insert(state.sales.map(s => ({ id: s.id, date: s.date, price: (typeof s.price === 'number' && !isNaN(s.price)) ? s.price : 0, units: s.units, user_id: currentUserId })));
-    if(error) throw error;
-  }
-  if(state.vintedListed.length){
-    const { error } = await sb.from('vinted_listed').insert(state.vintedListed.map(v => ({ category: v.category, number: v.number, user_id: currentUserId })));
-    if(error) throw error;
+  const num = v => (typeof v === 'number' && !isNaN(v)) ? v : 0;
+  const rows = {
+    batches: state.batches.map(b => ({ id: b.id, name: b.name, date: b.date, price: num(b.price), user_id: currentUserId })),
+    entries: state.entries.map(e => ({ id: e.id, batch_id: e.batchId, category: e.category, number: e.number, action: e.action, sale_id: e.saleId || null, ts: e.ts, user_id: currentUserId })),
+    sales: state.sales.map(s => ({ id: s.id, date: s.date, price: num(s.price), units: s.units, user_id: currentUserId })),
+    vinted_listed: state.vintedListed.map(v => ({ category: v.category, number: v.number, user_id: currentUserId }))
+  };
+  try{
+    for(const t of ['entries','batches','sales','vinted_listed']){
+      const { error } = await sb.from(t).delete().eq('user_id', currentUserId);
+      if(error) throw error;
+    }
+    for(const t of ['batches','entries','sales','vinted_listed']){
+      if(rows[t].length){
+        const { error } = await sb.from(t).insert(rows[t]);
+        if(error) throw error;
+      }
+    }
+  }catch(err){
+    // ROLLBACK: punem inapoi exact ce era in cloud inainte, ca sa nu pierdem nimic
+    try{
+      for(const t of tables){ await sb.from(t).delete().eq('user_id', currentUserId); }
+      for(const t of ['batches','entries','sales','vinted_listed']){
+        if(snapshot[t].length) await sb.from(t).insert(snapshot[t]);
+      }
+    }catch(e2){ console.error('Rollback esuat', e2); }
+    throw err;
   }
 }
 
@@ -2414,11 +2471,33 @@ async function bootAfterLogin(){
   const app = document.getElementById('app');
   app.innerHTML = `<div class="loading">Se încarcă albumul din Supabase…</div>`;
   let pullError = null;
-  let recoveredSales = 0;
+  let recoveredSales = 0, restoredFromLocal = 0;
+  let oldLocal = null, oldLocalRaw = null;
+  try{ oldLocalRaw = localStorage.getItem(STORAGE_KEY); if(oldLocalRaw) oldLocal = JSON.parse(oldLocalRaw); }catch(eL){}
   try{
     await pullFromSupabase();
+    const before = new Set(state.sales.map(x => x.id));
     recoveredSales = recoverOrphanSales();
-    // doar o copie locala de rezerva — NU trimitem inapoi la Supabase, tocmai am luat de-acolo, nu are rost
+    // Daca avem pe acest dispozitiv o copie locala veche cu aceleasi vanzari, luam de acolo PRETURILE (si datele) reale.
+    if(oldLocal && Array.isArray(oldLocal.sales)){
+      state.sales.forEach((sx, i) => {
+        if(before.has(sx.id)) return; // venita din cloud, o lasam cum e
+        const loc = oldLocal.sales.find(l => l.id === sx.id);
+        if(loc && typeof loc.price === 'number'){
+          state.sales[i] = Object.assign({}, sx, { price: loc.price, date: loc.date || sx.date, units: (loc.units && loc.units.length) ? loc.units : sx.units });
+          restoredFromLocal++;
+        }
+      });
+    }
+    // Copie de siguranta: nu suprascriem niciodata o copie locala cu MAI MULTE vanzari decat ce avem acum.
+    try{
+      const oldN = oldLocal && Array.isArray(oldLocal.sales) ? oldLocal.sales.length : 0;
+      if(oldLocalRaw && oldN > 0 && oldN >= state.sales.length - recoveredSales){
+        const prevRaw = localStorage.getItem(STORAGE_KEY + '-prev');
+        let prevN = -1; try{ prevN = JSON.parse(prevRaw).sales.length; }catch(eP){}
+        if(oldN > prevN) localStorage.setItem(STORAGE_KEY + '-prev', oldLocalRaw);
+      }
+    }catch(eB){}
     try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e0){}
   }catch(e){
     console.error('Nu am putut trage datele din Supabase, folosim ultima copie locala.', e);
@@ -2432,7 +2511,10 @@ async function bootAfterLogin(){
     const box = document.createElement('div');
     box.className = 'toast';
     box.style.margin = '10px 16px';
-    box.textContent = '♻️ Am recuperat ' + recoveredSales + ' vânzări din cartonașele vândute rămase. Prețurile s-au pierdut și sunt puse pe 0 lei — apasă „Editează" pe fiecare vânzare (tab Profit) ca să pui prețul corect.';
+    const noPrice = recoveredSales - restoredFromLocal;
+    box.textContent = restoredFromLocal > 0 && noPrice <= 0
+      ? '♻️ Am recuperat ' + recoveredSales + ' vânzări, cu prețurile reale, din copia locală de pe acest dispozitiv.'
+      : '♻️ Am recuperat ' + recoveredSales + ' vânzări; ' + restoredFromLocal + ' cu preț real din copia locală. ' + noPrice + ' au prețul pus pe 0 lei (se pot corecta cu „Editează" în tab Profit).';
     document.body.insertBefore(box, document.body.firstChild);
   }
   if(pullError){
